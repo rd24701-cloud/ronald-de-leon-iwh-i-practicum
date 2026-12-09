@@ -1,0 +1,14 @@
+extends layout
+block content
+  a.back(href="/") Return to the homepage
+  h1 Add a recording
+  if error
+    p.error(role="alert")= error
+  form(method="post" action="/update-cobj")
+    label(for="name") Name
+    input#name(name="name" type="text" required maxlength="160" value=values.name)
+    label(for="location") Location
+    input#location(name="location" type="text" required maxlength="160" value=values.location)
+    label(for="sound_source") Sound source
+    input#sound_source(name="sound_source" type="text" required maxlength="160" value=values.sound_source)
+    button.action(type="submit") Save recording
