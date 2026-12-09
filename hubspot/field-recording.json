@@ -1,0 +1,45 @@
+{
+  "name": "field_recording",
+  "labels": {
+    "singular": "Field Recording",
+    "plural": "Field Recordings"
+  },
+  "primaryDisplayProperty": "name",
+  "secondaryDisplayProperties": [
+    "location",
+    "sound_source"
+  ],
+  "requiredProperties": [
+    "name",
+    "location",
+    "sound_source"
+  ],
+  "searchableProperties": [
+    "name",
+    "location",
+    "sound_source"
+  ],
+  "associatedObjects": [
+    "CONTACT"
+  ],
+  "properties": [
+    {
+      "name": "name",
+      "label": "Name",
+      "type": "string",
+      "fieldType": "text"
+    },
+    {
+      "name": "location",
+      "label": "Location",
+      "type": "string",
+      "fieldType": "text"
+    },
+    {
+      "name": "sound_source",
+      "label": "Sound source",
+      "type": "string",
+      "fieldType": "text"
+    }
+  ]
+}
