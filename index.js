@@ -1,71 +1,84 @@
+require('dotenv').config({ quiet: true });
+const path = require('node:path');
 const express = require('express');
 const axios = require('axios');
-const app = express();
 
-app.set('view engine', 'pug');
-app.use(express.static(__dirname + '/public'));
-app.use(express.urlencoded({ extended: true }));
-app.use(express.json());
+const fields = ['name', 'location', 'sound_source'];
+const formTitle = 'Update Custom Object Form | Integrating With HubSpot I Practicum';
 
-// * Please DO NOT INCLUDE the private app access token in your repo. Don't do this practicum in your normal account.
-const PRIVATE_APP_ACCESS = '';
+function createApp(client, objectType) {
+  const app = express();
+  const endpoint = '/crm/v3/objects/' + encodeURIComponent(objectType);
+  app.set('view engine', 'pug');
+  app.set('views', path.join(__dirname, 'views'));
+  app.use(express.static(path.join(__dirname, 'public')));
+  app.use(express.urlencoded({ extended: false, limit: '8kb' }));
 
-// TODO: ROUTE 1 - Create a new app.get route for the homepage to call your custom object data. Pass this data along to the front-end and create a new pug template in the views folder.
+  app.get('/', async (req, res, next) => {
+    try {
+      const recordings = [];
+      let after;
+      do {
+        const { data } = await client.get(endpoint, {
+          params: { properties: fields.join(','), limit: 100, after }
+        });
+        recordings.push(...data.results.map(record => record.properties));
+        after = data.paging?.next?.after;
+      } while (after != null);
+      res.render('homepage', { title: 'Field recordings', recordings });
+    } catch (error) {
+      next(error);
+    }
+  });
 
-// * Code for Route 1 goes here
+  app.get('/update-cobj', (req, res) => {
+    res.render('updates', { title: formTitle, values: {} });
+  });
 
-// TODO: ROUTE 2 - Create a new app.get route for the form to create or update new custom object data. Send this data along in the next route.
-
-// * Code for Route 2 goes here
-
-// TODO: ROUTE 3 - Create a new app.post route for the custom objects form to create or update your custom object data. Once executed, redirect the user to the homepage.
-
-// * Code for Route 3 goes here
-
-/** 
-* * This is sample code to give you a reference for how you should structure your calls. 
-
-* * App.get sample
-app.get('/contacts', async (req, res) => {
-    const contacts = 'https://api.hubspot.com/crm/v3/objects/contacts';
-    const headers = {
-        Authorization: `Bearer ${PRIVATE_APP_ACCESS}`,
-        'Content-Type': 'application/json'
+  app.post('/update-cobj', async (req, res, next) => {
+    const values = {};
+    for (const field of fields) {
+      const raw = req.body?.[field];
+      values[field] = typeof raw === 'string' ? raw.trim() : '';
+    }
+    if (fields.some(field => !values[field] || values[field].length > 160)) {
+      return res.status(422).render('updates', {
+        title: formTitle, values, error: 'Enter 1 to 160 characters in each field.'
+      });
     }
     try {
-        const resp = await axios.get(contacts, { headers });
-        const data = resp.data.results;
-        res.render('contacts', { title: 'Contacts | HubSpot APIs', data });      
+      await client.post(endpoint, { properties: values });
+      res.redirect(303, '/');
     } catch (error) {
-        console.error(error);
+      next(error);
     }
-});
+  });
 
-* * App.post sample
-app.post('/update', async (req, res) => {
-    const update = {
-        properties: {
-            "favorite_book": req.body.newVal
-        }
+  app.use((error, req, res, next) => {
+    if (res.headersSent) return next(error);
+    if (error.type === 'entity.too.large') {
+      return res.status(413).send('Form exceeds the size limit.');
     }
+    console.error('Recording request failed', error.response?.status || error.code || 'unknown');
+    res.status(502).render('error', { title: 'Connection problem' });
+  });
+  return app;
+}
 
-    const email = req.query.email;
-    const updateContact = `https://api.hubapi.com/crm/v3/objects/contacts/${email}?idProperty=email`;
-    const headers = {
-        Authorization: `Bearer ${PRIVATE_APP_ACCESS}`,
-        'Content-Type': 'application/json'
-    };
-
-    try { 
-        await axios.patch(updateContact, update, { headers } );
-        res.redirect('back');
-    } catch(err) {
-        console.error(err);
-    }
-
-});
-*/
-
-
-// * Localhost
-app.listen(3000, () => console.log('Listening on http://localhost:3000'));
+if (require.main === module) {
+  const { HUBSPOT_ACCESS_TOKEN: token, HUBSPOT_OBJECT_TYPE: objectType, PORT = 3000 } = process.env;
+  if (!token || !objectType) {
+    console.error('Set HUBSPOT_ACCESS_TOKEN and HUBSPOT_OBJECT_TYPE in .env before starting.');
+    process.exitCode = 1;
+  } else {
+    const client = axios.create({
+      baseURL: 'https://api.hubapi.com',
+      headers: { Authorization: 'Bearer ' + token },
+      timeout: 15000
+    });
+    createApp(client, objectType).listen(Number(PORT), '127.0.0.1', () => {
+      console.log('Listening on http://127.0.0.1:' + PORT);
+    });
+  }
+}
+module.exports = { createApp };
