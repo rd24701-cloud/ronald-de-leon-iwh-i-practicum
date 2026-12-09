@@ -1,0 +1,22 @@
+extends layout
+block content
+  .heading-row
+    h1 Recordings
+    a.action(href="/update-cobj") Add to this table
+  if recordings.length
+    .table-wrap
+      table
+        caption.sr-only Field recordings by name, location, and sound source
+        thead
+          tr
+            th(scope="col") Name
+            th(scope="col") Location
+            th(scope="col") Sound source
+        tbody
+          each recording in recordings
+            tr
+              th(scope="row")= recording.name
+              td= recording.location
+              td= recording.sound_source
+  else
+    p The archive is empty. Add the first recording using the link above.
